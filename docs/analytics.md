@@ -26,6 +26,32 @@ which forwards them to GA4. Events are defined and typed in
 
 `generate_lead` is a GA4 *recommended* event name and is the primary conversion.
 
+## Family flashcards (`/family-flashcards`)
+
+**Engagement metric = clicks to the app = GA4 `page_view` where Page path is
+`/family-flashcards`.** No custom event is needed for it: the GA4 Google Tag
+already sends `page_view` on every page load, and the game is a single page,
+so one `page_view` is one arrival. Where the click came from (Salesforce MCAE
+email, social, welcome.us) is attributed by the source channel and by UTM tags
+on the inbound link, which GA4 reads into Session source / medium / campaign.
+The in-app "Share the game" link deliberately strips the sharer's UTMs.
+
+The events below measure what happens after the click:
+
+| Event | Fires when | Params |
+| --- | --- | --- |
+| `flashcards_start` | A round is dealt: "Play a round", "Play another round", or "Shuffle cards" | `round_number` (1 = first round of the visit) |
+| `flashcards_round_complete` | The family reaches the results screen (all 20 cards) | `round_number` |
+| `flashcards_self_score` | A score button is chosen on results (re-clicking the same one doesn't re-fire) | `round_number`, `result` (`passed` = "12 or more" / `failed` = "11 or fewer") |
+| `flashcards_share` | "Share the game" succeeds or falls back | `share_method` (`native` share sheet completed / `clipboard` link copied / `manual` copy box shown) |
+
+The app doesn't know anyone's real score: `flashcards_self_score` is what the
+family *says* they got. `result` reuses the quiz's existing custom dimension.
+
+Useful reads: arrivals → `flashcards_start` (round_number = 1) is "clicked and
+played"; `flashcards_start` → `flashcards_round_complete` is round completion;
+`flashcards_start` with round_number ≥ 2 is replay.
+
 ## Funnels
 
 - **Engagement:** `quiz_start` → `question_answered` (by `question_number`) → `quiz_complete`
@@ -50,10 +76,11 @@ For each event above, forward the dataLayer push to GA4:
 1. **Variables → New → Data Layer Variable** for each param you want to send
    (e.g. `question_number`, `result`, `score`, `quiz_variant`, `variant`, `marketing_consent`,
    `has_zip`, `correct_count`, `questions_answered`, `lead_capture`,
-   `message_id`, `kind`, `seconds_visible`).
+   `message_id`, `kind`, `seconds_visible`, `round_number`, `share_method`).
 2. **Triggers → New → Custom Event.** Use event name `quiz_start`, etc., or a
    single trigger with **Event name (regex matches)**:
-   `^(quiz_start|question_answered|quiz_complete|quiz_give_up|interstitial_view|interstitial_skip|lead_form_view|generate_lead|lead_submit_error|grade_error)$`
+   `^(quiz_start|question_answered|quiz_complete|quiz_give_up|interstitial_view|interstitial_skip|lead_form_view|generate_lead|lead_submit_error|grade_error|flashcards_start|flashcards_round_complete|flashcards_self_score|flashcards_share)$`
+   (If the trigger already exists, add the four `flashcards_*` names to its regex.)
 3. **Tags → New → Google Analytics: GA4 Event.**
    - Configuration tag: the existing GA4 Google Tag.
    - Event Name: `{{Event}}` (the built-in GTM variable — passes the dataLayer
@@ -70,8 +97,11 @@ For each event above, forward the dataLayer push to GA4:
 1. **Admin → Custom definitions → Create custom dimension** (event-scoped) for the
    params you want to report on:
    `result`, `question_number`, `quiz_variant`, `variant`, `marketing_consent`, `has_zip`,
-   `lead_capture`. (Event params are not queryable in standard reports until
-   registered; GA4 caps event-scoped dimensions at 50.)
+   `lead_capture`, and for the flashcards `round_number` and `share_method`
+   (`result` is already registered). (Event params are not queryable in
+   standard reports until registered; GA4 caps event-scoped dimensions at 50.)
+   For the flashcards' arrivals, filter `page_view` on the built-in **Page
+   path** dimension (`/family-flashcards`); no custom dimension is needed.
 2. **Admin → Key events → mark `generate_lead`** as a key event (conversion).
    Optionally also `quiz_complete`.
 

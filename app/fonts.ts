@@ -50,6 +50,18 @@ export const neueHaas = localFont({
   ],
 });
 
+// Eyebrows and result ribbons on /family-flashcards (Alternate Gothic ExCond
+// ATF Bold). Deliberately NOT applied in the root layout: only the flashcards
+// page puts `.variable` on its wrapper, so other routes never preload it.
+export const alternateGothic = localFont({
+  variable: "--font-eyebrow",
+  display: "swap",
+  fallback: ["Impact", "sans-serif"],
+  src: [
+    { path: "./fonts/Alternate Gothic/AlternateGothicExCondATF-Bold.otf", weight: "700", style: "normal" },
+  ],
+});
+
 // Muted / secondary UI text. Not dropped locally — pulled from Google Fonts.
 export const manrope = Manrope({
   variable: "--font-muted",
