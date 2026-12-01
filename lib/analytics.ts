@@ -1,4 +1,4 @@
-// Analytics event tracking for the civics quiz.
+// Analytics event tracking for the civics quiz and the family flashcards.
 //
 // Thin, typed wrapper over @next/third-parties' sendGTMEvent. Each call pushes a
 // named event plus its params onto the GTM dataLayer; GTM forwards them to GA4
@@ -64,6 +64,18 @@ type QuizEvents = {
   lead_submit_error: { quiz_variant: QuizVariant; variant: LeadVariant };
   /** Answer grading threw (server unreachable) — a reliability signal. */
   grade_error: { question_number: number };
+
+  // ── /family-flashcards ────────────────────────────────────────────────
+  // Arrivals ("clicks to the app") are GA4's own page_view on this path; these
+  // events measure what happens after the click.
+  /** A round of cards is dealt: "Play a round", "Play another round", or "Shuffle cards". */
+  flashcards_start: { round_number: number };
+  /** The family reached the end of a round (results screen shown). */
+  flashcards_round_complete: { round_number: number };
+  /** Self-reported score on the results screen. Reuses `result` (passed = 12+). */
+  flashcards_self_score: { round_number: number; result: QuizResult };
+  /** "Share the game" — native share sheet, link copied, or manual copy box shown. */
+  flashcards_share: { share_method: "native" | "clipboard" | "manual" };
 };
 
 export function track<E extends keyof QuizEvents>(

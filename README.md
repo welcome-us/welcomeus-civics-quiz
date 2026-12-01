@@ -30,6 +30,14 @@ no duplicated quiz logic. The only thing that differs is one config table.
 | **`/trivia`** | 5 | 3 | no | for **everyone who finishes**, pass or fail |
 
 - **`/`** — 307 redirect to `/exam` (incoming query/UTMs preserved).
+- **`/family-flashcards`** — a separate, non-graded family game (not a quiz
+  variant): read a card aloud, everyone writes an answer, tap to reveal. Rounds
+  of 20 from the same bank in [data/questions.json](data/questions.json) (minus
+  the state-specific questions), self-scored on paper. Lives in
+  [app/family-flashcards/](app/family-flashcards/) with its logic in
+  [lib/flashcards/](lib/flashcards/). Unlike the quiz, this page ships the
+  answers to the browser, by design. Events: see
+  [docs/analytics.md](docs/analytics.md#family-flashcards-family-flashcards).
 
 Variant behavior lives in [lib/quiz/variants.ts](lib/quiz/variants.ts). Each route
 page ([app/exam/page.tsx](app/exam/page.tsx), [app/civics/page.tsx](app/civics/page.tsx),
