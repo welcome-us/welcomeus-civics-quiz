@@ -70,13 +70,15 @@
   letter-spacing: 1.8px;
 }
 
-.practice button:not(.card) {
+.practice button:not(.card),
+.outline {
   font-family: var(--font-ui), Arial, sans-serif;
   font-weight: 700;
 }
 
-/* Outline button: every control except the card, the gold CTA and the text link. */
-.practice :where(button:not(.card, .primary, .textButton)) {
+/* Outline button: every control except the card, the gold CTA and the text
+   links, plus the outline link on results. */
+.practice :where(button:not(.card, .primary, .textButton), .outline) {
   min-height: 44px;
   padding: 10px 16px;
   border: 1px solid var(--fc-blue);
@@ -85,18 +87,23 @@
   font-size: 15px;
 }
 
-.practice :where(button:not(.card, .primary, .textButton)):hover:enabled {
+.practice :where(button:not(.card, .primary, .textButton)):hover:enabled,
+.practice :where(.outline):hover {
   background: var(--fc-light);
 }
 
-.practice .solid,
+.outline {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .practice .next,
 .practice button[aria-pressed="true"] {
   background: var(--fc-blue);
   color: #fff;
 }
 
-.practice .solid:hover,
 .practice .next:hover:enabled {
   background: var(--ink);
 }
@@ -116,11 +123,19 @@
   font: 700 15px var(--font-ui), Arial, sans-serif;
 }
 
+.primary {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--fc-gold);
+  text-decoration: none;
+}
+
 /* ── Welcome ───────────────────────────────────────────────────────── */
 
 .welcome {
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -139,10 +154,14 @@
 
 .welcomeContent {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--fc-blue) transparent;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 38px 0;
+  justify-content: safe center;
+  padding: 24px 0;
 }
 
 .practice .welcomeTitle {
@@ -158,6 +177,10 @@
   line-height: 1.6;
 }
 
+.welcomeCopy + .welcomeCopy {
+  margin-top: 12px;
+}
+
 .welcomeActions {
   width: 100%;
   display: flex;
@@ -165,11 +188,8 @@
   gap: 10px;
 }
 
-.primary {
+.welcomeActions .primary {
   flex: 1 1 auto;
-  min-height: 44px;
-  padding: 10px 16px;
-  border: 1px solid var(--fc-gold);
 }
 
 /* ── How to play ───────────────────────────────────────────────────── */
@@ -227,6 +247,7 @@
 
 .textButton {
   padding: 10px 0 10px 16px;
+  font-size: 14px;
   color: var(--fc-blue);
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -274,8 +295,9 @@
 .cardTop {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 20px;
+  gap: 4px 20px;
   color: var(--fc-blue);
   font: 700 13px var(--font-ui), Arial, sans-serif;
 }
@@ -394,6 +416,25 @@
   text-align: center;
 }
 
+/* ── Halfway note ──────────────────────────────────────────────────── */
+
+/* Sits where the card was, in the same box; the text reuses the question style. */
+.halfway {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: safe center;
+  padding: 28px 34px;
+}
+
+.halfway .question {
+  margin: 0 0 28px;
+  padding: 0;
+}
+
 /* ── Results ───────────────────────────────────────────────────────── */
 
 .results {
@@ -428,6 +469,10 @@
   gap: 8px;
 }
 
+.buttonRow .textButton {
+  padding: 10px 8px;
+}
+
 .ribbon {
   display: inline-block;
   padding: 10px 30px;
@@ -441,6 +486,10 @@
 .ribbonLow {
   background: var(--fc-blue);
   color: #fff;
+}
+
+.ribbons {
+  max-width: 480px;
 }
 
 .ribbons p,
@@ -509,7 +558,8 @@
   .progress {
     margin-bottom: 14px;
   }
-  .card {
+  .card,
+  .halfway {
     padding: 22px;
   }
   .cardTop {
@@ -587,7 +637,8 @@
   .progress {
     margin-bottom: 10px;
   }
-  .card {
+  .card,
+  .halfway {
     padding: 16px 22px;
   }
   .question {
@@ -616,6 +667,11 @@
   .cardPrompt,
   .note {
     display: none;
+  }
+  /* The welcome footnote is source attribution: keep it even here. */
+  .footnote {
+    display: block;
+    margin-top: 10px;
   }
   .controls {
     margin-top: 12px;

@@ -76,6 +76,10 @@ type QuizEvents = {
   flashcards_self_score: { round_number: number; result: QuizResult };
   /** "Share the game" — native share sheet, link copied, or manual copy box shown. */
   flashcards_share: { share_method: "native" | "clipboard" | "manual" };
+  /** The halfway note (after question 10) is shown. */
+  flashcards_halfway_view: { round_number: number };
+  /** A results-screen CTA is clicked. `citizen_guide` is the game's conversion. */
+  flashcards_cta_click: { cta: "citizen_guide" | "oath_ceremony"; round_number: number };
 };
 
 export function track<E extends keyof QuizEvents>(
