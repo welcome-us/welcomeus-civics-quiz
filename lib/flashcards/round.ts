@@ -7,6 +7,9 @@ export const ROUND_SIZE = 20;
 /** The pass mark shown in the copy ("Get 12 out of 20 right to pass"). */
 export const PASS_MARK = 12;
 
+/** The halfway note shows after this many cards (once per round, going forward). */
+export const HALFWAY = ROUND_SIZE / 2;
+
 /**
  * One flashcard. Unlike the quiz's PublicQuestion, this carries the answers:
  * revealing them is the whole point of the game.

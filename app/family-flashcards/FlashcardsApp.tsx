@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import WusLogo from "@/public/wus-logo.svg";
 import { track } from "@/lib/analytics";
 import {
+  HALFWAY,
   PASS_MARK,
   ROUND_SIZE,
   answerHint,
@@ -15,6 +16,17 @@ import styles from "./flashcards.module.css";
 
 type Phase = "welcome" | "playing" | "results";
 type Score = "high" | "low";
+
+// Results-screen CTAs. The attribution on each link comes from the copy doc:
+// `source=familyflashcards` is the Salesforce source code for Citizen Guide
+// sign-ups; the oath ceremony link carries the team's UTM set.
+const CITIZEN_GUIDE_URL =
+  "https://app.welcome.us/citizenship?id=ctz_homepage&source=familyflashcards";
+const OATH_CEREMONY_URL =
+  "https://welcome.us/citizenship/oath-ceremony-moments?utm_source=wus&utm_medium=button&utm_campaign=family_flashcards&utm_content=see-an-oath-ceremony-button";
+
+const HALFWAY_TEXT =
+  "New citizens learn these answers before their interview. Citizen Guide volunteers help them prepare.";
 
 const cx = (...names: (string | false)[]) => names.filter(Boolean).join(" ");
 
@@ -31,6 +43,9 @@ export default function FlashcardsApp({ deck }: { deck: Flashcard[] }) {
   const [roundNumber, setRoundNumber] = useState(0);
   const [position, setPosition] = useState(0);
   const [revealed, setRevealed] = useState(false);
+  // The halfway note is on screen / has already been shown this round.
+  const [halfway, setHalfway] = useState(false);
+  const [halfwaySeen, setHalfwaySeen] = useState(false);
   const [score, setScore] = useState<Score | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [shareStatus, setShareStatus] = useState("");
@@ -39,6 +54,7 @@ export default function FlashcardsApp({ deck }: { deck: Flashcard[] }) {
   // Read by the async share flow to drop results that land after a new round.
   const liveRound = useRef(0);
   const cardRef = useRef<HTMLButtonElement>(null);
+  const keepPlayingRef = useRef<HTMLButtonElement>(null);
   const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
   const helpRef = useRef<HTMLDialogElement>(null);
   const helpHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -54,6 +70,8 @@ export default function FlashcardsApp({ deck }: { deck: Flashcard[] }) {
     setRoundNumber(number);
     setPosition(0);
     setRevealed(false);
+    setHalfway(false);
+    setHalfwaySeen(false);
     setScore(null);
     setShareStatus("");
     setShareFallback(null);
@@ -70,6 +88,21 @@ export default function FlashcardsApp({ deck }: { deck: Flashcard[] }) {
   }
 
   function move(delta: number) {
+    if (halfway) {
+      // Leaving the note: forward continues to question 11, back returns to 10.
+      setHalfway(false);
+      if (delta < 0) {
+        setAnnouncement(cardAnnouncement(card, position, revealed));
+        return;
+      }
+    } else if (delta > 0 && position === HALFWAY - 1 && !halfwaySeen) {
+      setHalfway(true);
+      setHalfwaySeen(true);
+      setAnnouncement(`Halfway. ${HALFWAY_TEXT}`);
+      track("flashcards_halfway_view", { round_number: roundNumber });
+      return;
+    }
+
     const next = position + delta;
     if (next === ROUND_SIZE) {
       setAnnouncement("");
@@ -126,11 +159,12 @@ export default function FlashcardsApp({ deck }: { deck: Flashcard[] }) {
     helpHeadingRef.current?.focus();
   }
 
-  // Focus follows the phase: the card when a round is dealt, the heading on results.
+  // Focus follows the screen: the card (or the halfway note's button) while
+  // playing, the heading on results.
   useEffect(() => {
-    if (phase === "playing") cardRef.current?.focus();
+    if (phase === "playing") (halfway ? keepPlayingRef : cardRef).current?.focus();
     if (phase === "results") resultsHeadingRef.current?.focus();
-  }, [phase, roundNumber]);
+  }, [phase, roundNumber, halfway]);
 
   useEffect(() => {
     if (!shareFallback) return;
@@ -146,7 +180,7 @@ export default function FlashcardsApp({ deck }: { deck: Flashcard[] }) {
       if (event.key === "ArrowRight") {
         event.preventDefault();
         move(1);
-      } else if (event.key === "ArrowLeft" && position > 0) {
+      } else if (event.key === "ArrowLeft" && (position > 0 || halfway)) {
         event.preventDefault();
         move(-1);
       }
@@ -155,33 +189,41 @@ export default function FlashcardsApp({ deck }: { deck: Flashcard[] }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   });
 
-  const cardAction = revealed ? "Show previous question" : "Reveal answers";
+  const cardAction = revealed ? "Back to question card" : "Reveal answers";
 
   return (
     <main className={styles.main}>
       <section className={styles.practice} aria-label="Civics flashcards">
         {phase === "welcome" && (
-          <section className={cx(styles.panel, styles.welcome)} aria-labelledby="welcome-heading">
-            <Image src={WusLogo} alt="Welcome.US" className={styles.logo} loading="eager" />
-            <div className={styles.welcomeContent}>
-              <p className={styles.eyebrow}>Family citizenship game</p>
-              <h1 id="welcome-heading" className={styles.welcomeTitle}>
-                Who in your family could pass the citizenship test?
-              </h1>
-              <p className={styles.welcomeCopy}>
-                Grab a pen and paper. Everyone writes an answer. Then reveal it together. Get{" "}
-                {PASS_MARK} out of {ROUND_SIZE} right to pass.
-              </p>
-            </div>
-            <div className={styles.welcomeActions}>
-              <button type="button" className={styles.primary} onClick={() => startRound()}>
-                Play a round <span aria-hidden="true">→</span>
-              </button>
-              <button type="button" aria-haspopup="dialog" onClick={openHelp}>
-                How to play
-              </button>
-            </div>
-          </section>
+          <>
+            <section className={cx(styles.panel, styles.welcome)} aria-labelledby="welcome-heading">
+              <Image src={WusLogo} alt="Welcome.US" className={styles.logo} loading="eager" />
+              <div className={styles.welcomeContent}>
+                <p className={styles.eyebrow}>Family citizenship game</p>
+                <h1 id="welcome-heading" className={styles.welcomeTitle}>
+                  Who in your family could pass the U.S. citizenship exam?
+                </h1>
+                <p className={styles.welcomeCopy}>
+                  These are real questions from the test that eligible green card holders take to
+                  become U.S. citizens. A USCIS officer asks {ROUND_SIZE} out loud at the
+                  interview. Applicants must answer {PASS_MARK} correctly.
+                </p>
+                <p className={styles.welcomeCopy}>
+                  Grab a pen and paper. Everyone writes an answer. Then reveal it together. Get{" "}
+                  {PASS_MARK} out of {ROUND_SIZE} right to pass.
+                </p>
+              </div>
+              <div className={styles.welcomeActions}>
+                <button type="button" className={styles.primary} onClick={() => startRound()}>
+                  Play a round <span aria-hidden="true">→</span>
+                </button>
+                <button type="button" aria-haspopup="dialog" onClick={openHelp}>
+                  How to play
+                </button>
+              </div>
+            </section>
+            <p className={cx(styles.note, styles.footnote)}>Based on the current U.S. civics test.</p>
+          </>
         )}
 
         <dialog ref={helpRef} className={styles.help} aria-labelledby="help-heading">
@@ -198,6 +240,7 @@ export default function FlashcardsApp({ deck }: { deck: Flashcard[] }) {
             </li>
           </ol>
           <h2 className={styles.eyebrow}>Pick your style</h2>
+          <p>Play as teams or as individual players.</p>
           <ul>
             <li>
               <strong>All together:</strong> add up one family score.
@@ -206,7 +249,8 @@ export default function FlashcardsApp({ deck }: { deck: Flashcard[] }) {
               <strong>Head to head:</strong> highest score wins.
             </li>
             <li>
-              <strong>Teams:</strong> split up and compare.
+              <strong>Teams:</strong> huddle, write one answer per team, and the team with the most
+              points wins.
             </li>
           </ul>
           <form method="dialog">
@@ -239,55 +283,76 @@ export default function FlashcardsApp({ deck }: { deck: Flashcard[] }) {
               <div style={{ width: `${((position + 1) / ROUND_SIZE) * 100}%` }} />
             </div>
 
-            <button
-              ref={cardRef}
-              type="button"
-              className={cx(styles.panel, styles.card, revealed && styles.revealed)}
-              aria-label={`${card.question} ${cardAction}`}
-              aria-expanded={revealed}
-              onClick={flip}
-            >
-              <span className={styles.cardTop}>
-                <span>{revealed ? "Answer" : "Question from the U.S. Citizenship Exam"}</span>
-                <span>No. {card.id}</span>
-              </span>
-              <span className={styles.question}>{card.question}</span>
-              {revealed && (
-                <span className={styles.answerPanel}>
-                  <span className={styles.answerHint}>{answerHint(card)}</span>
-                  <span
-                    className={cx(styles.answers, card.answers.length > 8 && styles.long)}
-                    role="list"
-                  >
-                    {card.answers.map((answer) => (
-                      <span key={answer} className={styles.answer} role="listitem">
-                        {answer}
-                      </span>
-                    ))}
+            {halfway ? (
+              <section className={cx(styles.panel, styles.halfway)} aria-labelledby="halfway-heading">
+                <h2 id="halfway-heading" className={styles.eyebrow}>
+                  Halfway
+                </h2>
+                <p className={styles.question}>{HALFWAY_TEXT}</p>
+                <button
+                  ref={keepPlayingRef}
+                  type="button"
+                  className={styles.primary}
+                  onClick={() => move(1)}
+                >
+                  Keep playing <span aria-hidden="true">→</span>
+                </button>
+              </section>
+            ) : (
+              <button
+                ref={cardRef}
+                type="button"
+                className={cx(styles.panel, styles.card, revealed && styles.revealed)}
+                aria-label={`${card.question} ${cardAction}`}
+                aria-expanded={revealed}
+                onClick={flip}
+              >
+                <span className={styles.cardTop}>
+                  <span>{revealed ? "Answer" : "Real question from the U.S. citizenship exam"}</span>
+                  <span>Official civics question {card.id}</span>
+                </span>
+                <span className={styles.question}>{card.question}</span>
+                {revealed && (
+                  <span className={styles.answerPanel}>
+                    <span className={styles.answerHint}>{answerHint(card)}</span>
+                    <span
+                      className={cx(styles.answers, card.answers.length > 8 && styles.long)}
+                      role="list"
+                    >
+                      {card.answers.map((answer) => (
+                        <span key={answer} className={styles.answer} role="listitem">
+                          {answer}
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                )}
+                <span className={styles.cardBottom}>
+                  <span className={styles.flipLabel}>
+                    {cardAction} <span aria-hidden="true">↗</span>
+                  </span>
+                  <span className={styles.cardPrompt}>
+                    {revealed ? "Who got it? Give yourself a point." : "Write your answer. No peeking."}
                   </span>
                 </span>
-              )}
-              <span className={styles.cardBottom}>
-                <span className={styles.flipLabel}>
-                  {cardAction} <span aria-hidden="true">↗</span>
-                </span>
-                <span className={styles.cardPrompt}>
-                  {revealed ? "Who got it? Give yourself a point." : "Write your answer. No peeking."}
-                </span>
-              </span>
-            </button>
+              </button>
+            )}
 
-            <nav className={styles.controls} aria-label="Flashcard navigation">
-              <button type="button" disabled={position === 0} onClick={() => move(-1)}>
-                <span aria-hidden="true">←</span> Previous
-              </button>
-              <span className={styles.hint}>Read it out loud. Everyone gets a guess.</span>
-              <button type="button" className={styles.next} onClick={() => move(1)}>
-                {position === ROUND_SIZE - 1 ? "See your results" : "Next question"}{" "}
-                <span aria-hidden="true">→</span>
-              </button>
-            </nav>
-            <p className={styles.note}>The app doesn’t keep score. You do.</p>
+            {!halfway && (
+              <>
+                <nav className={styles.controls} aria-label="Flashcard navigation">
+                  <button type="button" disabled={position === 0} onClick={() => move(-1)}>
+                    <span aria-hidden="true">←</span> Previous
+                  </button>
+                  <span className={styles.hint}>Read it out loud. Everyone gets a guess.</span>
+                  <button type="button" className={styles.next} onClick={() => move(1)}>
+                    {position === ROUND_SIZE - 1 ? "See your results" : "Next question"}{" "}
+                    <span aria-hidden="true">→</span>
+                  </button>
+                </nav>
+                <p className={styles.note}>The app doesn’t keep score. You do.</p>
+              </>
+            )}
           </>
         )}
 
@@ -318,13 +383,21 @@ export default function FlashcardsApp({ deck }: { deck: Flashcard[] }) {
               {score === "high" && (
                 <div>
                   <h2 className={styles.ribbon}>Star Spangled Smarty</h2>
-                  <p>{PASS_MARK} or more right. You’d pass.</p>
+                  <p>{PASS_MARK} or more right. That’s a passing score on the U.S. civics test.</p>
+                  <p>
+                    Applicants also practice conversational English. A Citizen Guide volunteer helps
+                    a neighbor get there.
+                  </p>
                 </div>
               )}
               {score === "low" && (
                 <div>
                   <h2 className={cx(styles.ribbon, styles.ribbonLow)}>Rising star</h2>
                   <p>{PASS_MARK - 1} or fewer right. Play another round and beat it.</p>
+                  <p>
+                    Applicants prepare before their interview. Citizen Guide volunteers practice with
+                    them, one on one.
+                  </p>
                 </div>
               )}
               {score && (
@@ -334,10 +407,30 @@ export default function FlashcardsApp({ deck }: { deck: Flashcard[] }) {
               )}
             </div>
             <div className={styles.buttonRow}>
-              <button type="button" className={styles.solid} onClick={() => startRound()}>
+              <a
+                className={styles.primary}
+                href={CITIZEN_GUIDE_URL}
+                onClick={() =>
+                  track("flashcards_cta_click", { cta: "citizen_guide", round_number: roundNumber })
+                }
+              >
+                Become a Citizen Guide <span aria-hidden="true">→</span>
+              </a>
+              <a
+                className={styles.outline}
+                href={OATH_CEREMONY_URL}
+                onClick={() =>
+                  track("flashcards_cta_click", { cta: "oath_ceremony", round_number: roundNumber })
+                }
+              >
+                See an Oath Ceremony
+              </a>
+            </div>
+            <div className={styles.buttonRow}>
+              <button type="button" className={styles.textButton} onClick={() => startRound()}>
                 Play another round
               </button>
-              <button type="button" onClick={shareGame}>
+              <button type="button" className={styles.textButton} onClick={shareGame}>
                 Share the game
               </button>
             </div>
